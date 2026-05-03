@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>音调调节器</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #0d0d0f;
+    color: #e8e8f0;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+
+  h1 {
+    font-size: 1.5rem;
+    font-weight: 300;
+    letter-spacing: 0.15em;
+    color: #c4b5fd;
+    margin-bottom: 8px;
+    text-align: center;
+  }
+
+  .subtitle {
+    font-size: 0.78rem;
+    color: #555;
+    letter-spacing: 0.08em;
+    margin-bottom: 40px;
+    text-align: center;
+  }
+
+  .card {
+    background: #16161a;
+    border: 1px solid #2a2a35;
+    border-radius: 16px;
+    padding: 32px;
+    width: 100%;
+    max-width: 480px;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+
+  /* Upload */
+  .upload-zone {
+    border: 1.5px dashed #3a3a50;
+    border-radius: 12px;
+    padding: 36px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: #0d0d0f;
+    position: relative;
+  }
+  .upload-zone:hover, .upload-zone.drag { border-color: #7c6aff; background: #12121a; }
+  .upload-zone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+  .upload-icon { font-size: 2rem; margin-bottom: 10px; }
+  .upload-label { font-size: 0.85rem; color: #888; }
+  .upload-label span { color: #a78bfa; }
+  .file-name {
+    font-size: 0.78rem;
+    color: #7c6aff;
+    margin-top: 8px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Waveform */
+  canvas {
+    width: 100%;
+    height: 60px;
+    border-radius: 8px;
+    background: #0d0d0f;
+    display: none;
+  }
+
+  /* Pitch control */
+  .section-label {
+    font-size: 0.7rem;
+    letter-spacing: 0.12em;
+    color: #555;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+
+  .pitch-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .pitch-btn {
+    width: 36px; height: 36px;
+    border-radius: 8px;
+    border: 1px solid #2a2a35;
+    background: #1e1e28;
+    color: #c4b5fd;
+    font-size: 1.2rem;
+    cursor: pointer;
+    transition: all 0.15s;
+    flex-shrink: 0;
+  }
+  .pitch-btn:hover { background: #2a2a40; border-color: #7c6aff; }
+
+  .pitch-input {
+    flex: 1;
+    background: #0d0d0f;
+    border: 1px solid #2a2a35;
+    border-radius: 8px;
+    color: #e8e8f0;
+    font-size: 1.3rem;
+    text-align: center;
+    padding: 6px;
+    outline: none;
+    transition: border-color 0.2s;
+    -moz-appearance: textfield;
+  }
+  .pitch-input::-webkit-inner-spin-button,
+  .pitch-input::-webkit-outer-spin-button { -webkit-appearance: none; }
+  .pitch-input:focus { border-color: #7c6aff; }
+
+  .pitch-hint { font-size: 0.72rem; color: #444; margin-top: 6px; }
+  .pitch-hint span { color: #7c6aff; }
+
+  /* Process btn */
+  .process-btn {
+    width: 100%;
+    padding: 13px;
+    border-radius: 10px;
+    border: none;
+    background: linear-gradient(135deg, #6d5bff, #a855f7);
+    color: #fff;
+    font-size: 0.9rem;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.15s;
+    font-weight: 500;
+  }
+  .process-btn:hover:not(:disabled) { opacity: 0.88; transform: translateY(-1px); }
+  .process-btn:disabled { opacity: 0.35; cursor: not-allowed; transform: none; }
+
+  /* Progress */
+  .progress-bar {
+    height: 3px;
+    background: #1e1e28;
+    border-radius: 99px;
+    overflow: hidden;
+    display: none;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #6d5bff, #a855f7);
+    border-radius: 99px;
+    width: 0%;
+    transition: width 0.3s;
+  }
+
+  /* Output */
+  .output-section { display: none; flex-direction: column; gap: 14px; }
+
+  audio {
+    width: 100%;
+    height: 40px;
+    border-radius: 8px;
+    accent-color: #7c6aff;
+  }
+
+  .download-btn {
+    width: 100%;
+    padding: 11px;
+    border-radius: 10px;
+    border: 1px solid #7c6aff;
+    background: transparent;
+    color: #a78bfa;
+    font-size: 0.85rem;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .download-btn:hover { background: #1a1a28; }
+
+  .status {
+    font-size: 0.75rem;
+    color: #555;
+    text-align: center;
+    min-height: 18px;
+  }
+  .status.ok { color: #6ee7b7; }
+  .status.err { color: #f87171; }
+</style>
+</head>
+<body>
+
+<h1>音 调 调 节 器</h1>
+<p class="subtitle">AUDIO PITCH SHIFTER</p>
+
+<div class="card">
+  <!-- Upload -->
+  <div>
+    <div class="section-label">上传音频</div>
+    <div class="upload-zone" id="uploadZone">
+      <input type="file" id="fileInput" accept="audio/*">
+      <div class="upload-icon">🎵</div>
+      <div class="upload-label">点击或拖拽<span>音频文件</span>到此处</div>
+      <div class="file-name" id="fileName"></div>
+    </div>
+  </div>
+
+  <!-- Waveform -->
+  <canvas id="waveCanvas"></canvas>
+
+  <!-- Pitch -->
+  <div>
+    <div class="section-label">音调调节（半音 Semitones）</div>
+    <div class="pitch-row">
+      <button class="pitch-btn" id="minusBtn">−</button>
+      <input class="pitch-input" type="number" id="pitchInput" value="0" min="-24" max="24">
+      <button class="pitch-btn" id="plusBtn">+</button>
+    </div>
+    <div class="pitch-hint">
+      正数 <span>↑ 升调</span> &nbsp;·&nbsp; 负数 <span style="color:#f9a8d4">↓ 降调</span> &nbsp;·&nbsp; 0 = 不变
+    </div>
+  </div>
+
+  <!-- Progress -->
+  <div class="progress-bar" id="progressBar">
+    <div class="progress-fill" id="progressFill"></div>
+  </div>
+
+  <!-- Process -->
+  <button class="process-btn" id="processBtn" disabled>处理音调</button>
+
+  <!-- Status -->
+  <div class="status" id="status"></div>
+
+  <!-- Output -->
+  <div class="output-section" id="outputSection">
+    <div class="section-label">预览 & 下载</div>
+    <audio id="audioPlayer" controls></audio>
+    <button class="download-btn" id="downloadBtn">
+      ⬇ 下载处理后的音频
+    </button>
+  </div>
+</div>
+
+<script>
+let audioCtx = null;
+let originalBuffer = null;
+let processedBlob = null;
+let fileName = '音频';
+
+const fileInput = document.getElementById('fileInput');
+const fileNameEl = document.getElementById('fileName');
+const uploadZone = document.getElementById('uploadZone');
+const pitchInput = document.getElementById('pitchInput');
+const processBtn = document.getElementById('processBtn');
+const progressBar = document.getElementById('progressBar');
+const progressFill = document.getElementById('progressFill');
+const status = document.getElementById('status');
+const outputSection = document.getElementById('outputSection');
+const audioPlayer = document.getElementById('audioPlayer');
+const downloadBtn = document.getElementById('downloadBtn');
+const waveCanvas = document.getElementById('waveCanvas');
+const minusBtn = document.getElementById('minusBtn');
+const plusBtn = document.getElementById('plusBtn');
+
+// Drag & drop
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag'));
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault();
+  uploadZone.classList.remove('drag');
+  const f = e.dataTransfer.files[0];
+  if (f) handleFile(f);
+});
+fileInput.addEventListener('change', () => { if (fileInput.files[0]) handleFile(fileInput.files[0]); });
+
+// Pitch +/-
+minusBtn.addEventListener('click', () => { pitchInput.value = Math.max(-24, +pitchInput.value - 1); });
+plusBtn.addEventListener('click', () => { pitchInput.value = Math.min(24, +pitchInput.value + 1); });
+
+async function handleFile(file) {
+  if (!file.type.startsWith('audio/')) {
+    setStatus('请上传音频文件', 'err'); return;
+  }
+  fileName = file.name.replace(/\.[^.]+$/, '');
+  fileNameEl.textContent = file.name;
+  setStatus('解码中...', '');
+  processBtn.disabled = true;
+  outputSection.style.display = 'none';
+
+  try {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const arrayBuf = await file.arrayBuffer();
+    originalBuffer = await audioCtx.decodeAudioData(arrayBuf);
+    drawWaveform(originalBuffer);
+    processBtn.disabled = false;
+    setStatus(`已加载 · ${originalBuffer.numberOfChannels}ch · ${originalBuffer.sampleRate}Hz · ${originalBuffer.duration.toFixed(1)}s`, 'ok');
+  } catch (e) {
+    setStatus('解码失败，请换个文件', 'err');
+  }
+}
+
+function drawWaveform(buf) {
+  const canvas = waveCanvas;
+  canvas.style.display = 'block';
+  const ctx = canvas.getContext('2d');
+  const W = canvas.offsetWidth * devicePixelRatio || 400;
+  const H = canvas.offsetHeight * devicePixelRatio || 120;
+  canvas.width = W; canvas.height = H;
+
+  const data = buf.getChannelData(0);
+  const step = Math.ceil(data.length / W);
+  const mid = H / 2;
+
+  ctx.fillStyle = '#0d0d0f';
+  ctx.fillRect(0, 0, W, H);
+
+  const grad = ctx.createLinearGradient(0, 0, W, 0);
+  grad.addColorStop(0, '#6d5bff');
+  grad.addColorStop(1, '#a855f7');
+  ctx.strokeStyle = grad;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let x = 0; x < W; x++) {
+    let min = 1, max = -1;
+    for (let j = 0; j < step; j++) {
+      const v = data[x * step + j] || 0;
+      if (v < min) min = v;
+      if (v > max) max = v;
+    }
+    ctx.moveTo(x, mid + min * mid * 0.9);
+    ctx.lineTo(x, mid + max * mid * 0.9);
+  }
+  ctx.stroke();
+}
+
+processBtn.addEventListener('click', async () => {
+  if (!originalBuffer) return;
+  const semitones = parseFloat(pitchInput.value) || 0;
+
+  processBtn.disabled = true;
+  progressBar.style.display = 'block';
+  progressFill.style.width = '10%';
+  setStatus('处理中...', '');
+  outputSection.style.display = 'none';
+  processedBlob = null;
+
+  try {
+    await new Promise(r => setTimeout(r, 30)); // allow repaint
+    progressFill.style.width = '40%';
+
+    const shifted = pitchShift(originalBuffer, semitones);
+    progressFill.style.width = '75%';
+
+    const wavBuf = audioBufferToWav(shifted);
+    processedBlob = new Blob([wavBuf], { type: 'audio/wav' });
+    progressFill.style.width = '100%';
+
+    const url = URL.createObjectURL(processedBlob);
+    audioPlayer.src = url;
+
+    const sign = semitones > 0 ? '+' : '';
+    setStatus(`完成 · 音调 ${sign}${semitones} 半音`, 'ok');
+    outputSection.style.display = 'flex';
+  } catch (e) {
+    setStatus('处理失败: ' + e.message, 'err');
+  } finally {
+    processBtn.disabled = false;
+    setTimeout(() => { progressBar.style.display = 'none'; progressFill.style.width = '0%'; }, 600);
+  }
+});
+
+downloadBtn.addEventListener('click', () => {
+  if (!processedBlob) return;
+  const semitones = parseFloat(pitchInput.value) || 0;
+  const sign = semitones > 0 ? '+' : '';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(processedBlob);
+  a.download = `${fileName}_pitch${sign}${semitones}.wav`;
+  a.click();
+});
+
+// ── Core: Pitch Shift via interpolated resampling ──────────────────────────
+function pitchShift(buf, semitones) {
+  const factor = Math.pow(2, semitones / 12);
+  const nCh = buf.numberOfChannels;
+  const len = buf.length;
+  const sr = buf.sampleRate;
+
+  // We'll use a temporary offline context just to create a buffer
+  // (same sample rate, same channel count, same length)
+  const offline = new OfflineAudioContext(nCh, len, sr);
+  const newBuf = offline.createBuffer(nCh, len, sr);
+
+  for (let c = 0; c < nCh; c++) {
+    const inp = buf.getChannelData(c);
+    const out = newBuf.getChannelData(c);
+    for (let i = 0; i < len; i++) {
+      const pos = i * factor;
+      const i0 = Math.floor(pos);
+      const i1 = Math.min(i0 + 1, len - 1);
+      const t = pos - i0;
+      out[i] = i0 < len ? inp[i0] + t * (inp[i1] - inp[i0]) : 0;
+    }
+  }
+  return newBuf;
+}
+
+// ── WAV Encoder ──────────────────────────────────────────────────────────
+function audioBufferToWav(buf) {
+  const nCh = buf.numberOfChannels;
+  const sr = buf.sampleRate;
+  const len = buf.length;
+  const bps = 2; // 16-bit
+  const dataSize = len * nCh * bps;
+  const ab = new ArrayBuffer(44 + dataSize);
+  const v = new DataView(ab);
+
+  const ws = (off, s) => { for (let i = 0; i < s.length; i++) v.setUint8(off + i, s.charCodeAt(i)); };
+  ws(0, 'RIFF'); v.setUint32(4, 36 + dataSize, true);
+  ws(8, 'WAVE'); ws(12, 'fmt ');
+  v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true);
+  v.setUint16(22, nCh, true);
+  v.setUint32(24, sr, true);
+  v.setUint32(28, sr * nCh * bps, true);
+  v.setUint16(32, nCh * bps, true);
+  v.setUint16(34, 16, true);
+  ws(36, 'data'); v.setUint32(40, dataSize, true);
+
+  let off = 44;
+  for (let i = 0; i < len; i++) {
+    for (let c = 0; c < nCh; c++) {
+      const s = Math.max(-1, Math.min(1, buf.getChannelData(c)[i]));
+      v.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+      off += 2;
+    }
+  }
+  return ab;
+}
+
+function setStatus(msg, type) {
+  status.textContent = msg;
+  status.className = 'status ' + (type || '');
+}
+</script>
+</body>
+</html>
